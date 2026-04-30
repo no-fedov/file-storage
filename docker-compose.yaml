@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:17
+    networks:
+      - file_storage_net
+    volumes:
+      - postgres:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    restart: always
+    ports:
+      - "5000:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  liquibase:
+    build:
+      dockerfile: liquibase-dockerfile
+    networks:
+      - file_storage_net
+    volumes:
+      - ./db/changelog/:/liquibase/changelog
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      LIQUIBASE_COMMAND_USERNAME: ${POSTGRES_USER}
+      LIQUIBASE_COMMAND_PASSWORD: ${POSTGRES_PASSWORD}
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: db.changelog-master.xml
+      LIQUIBASE_SEARCH_PATH: /liquibase/changelog
+    command:
+      - update
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres:
+
+networks:
+  file_storage_net:

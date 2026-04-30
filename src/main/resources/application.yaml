@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5000/file_storage
+    username: root
+    password: secret
+    configuration:
+      maximum-pool-size: 10
+
+  jpa:
+    hibernate.ddl-auto: validate
+    show-sql: true
