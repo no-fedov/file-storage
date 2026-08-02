@@ -35,6 +35,8 @@ dependencies {
 
     implementation "org.mapstruct:mapstruct:${mapstructVersion}"
     annotationProcessor "org.mapstruct:mapstruct-processor:${mapstructVersion}"
+
+    implementation("org.hibernate.validator:hibernate-validator:9.1.3.Final")
 }
 
 tasks.named('test') {
