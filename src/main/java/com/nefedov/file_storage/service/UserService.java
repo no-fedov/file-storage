@@ -1,7 +1,7 @@
 package com.nefedov.file_storage.service;
 
+import com.nefedov.file_storage.dto.UserAuthRequest;
 import com.nefedov.file_storage.dto.UserDto;
-import com.nefedov.file_storage.dto.UserRegistrationRequest;
 import com.nefedov.file_storage.entity.User;
 import com.nefedov.file_storage.mapper.UserMapper;
 import com.nefedov.file_storage.repository.UserRepository;
@@ -17,7 +17,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
 
-    public UserDto register(UserRegistrationRequest userRegistration) {
+    public UserDto register(UserAuthRequest userRegistration) {
         User user = new User(userRegistration.username(), userRegistration.password());
         userRepository.save(user);
         return userMapper.toDto(user);
