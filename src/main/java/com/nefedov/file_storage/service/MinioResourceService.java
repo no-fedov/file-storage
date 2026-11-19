@@ -15,6 +15,7 @@ import io.minio.StatObjectResponse;
 import io.minio.errors.MinioException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -36,6 +37,7 @@ public class MinioResourceService {
         return getResourceInfo(path);
     }
 
+    @Transactional
     public void delete(String path) {
         try {
             String objectName = strategy.getObjectNameByPath(path);
@@ -43,7 +45,8 @@ public class MinioResourceService {
                     .bucket(BUCKET_NAME)
                     .object(objectName)
                     .build());
-            metaInfoResourceRepository.deleteByCurrentName(strategy.correctPath(path));
+            Long currentUserId = userService.getCurrentUserId();
+            metaInfoResourceRepository.deleteByCurrentName(currentUserId,path);
         } catch (MinioException e) {
             throw new RuntimeException(e);
         }

@@ -28,8 +28,13 @@ public class ResourceService {
         return minioResourceService.info(path);
     }
 
+    // TODO: delete directory resource
     public void delete(String path) {
-        minioResourceService.delete(path);
+        if (path.endsWith("/")) {
+//            metaInfoResourceRepository.findByDirectory()
+        } else {
+            minioResourceService.delete(path);
+        }
     }
 
     public InputStream download(String path) {

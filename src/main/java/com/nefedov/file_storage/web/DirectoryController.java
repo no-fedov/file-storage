@@ -20,6 +20,7 @@ public class DirectoryController {
 
     @GetMapping
     public List<ResourceInfo> info(@RequestParam("path") String path) {
+        checkIsDirectory(path);
         return directoryService.info(path);
     }
 
@@ -29,8 +30,8 @@ public class DirectoryController {
     }
 
     private void checkIsDirectory(String path) {
-        if (!path.endsWith("/")) {
-            throw new RuntimeException("not directory");
+        if (!path.isEmpty() && !path.endsWith("/")) {
+            throw new IllegalArgumentException("Not a directory");
         }
     }
 }
