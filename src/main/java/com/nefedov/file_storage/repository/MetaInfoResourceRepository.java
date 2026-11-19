@@ -14,28 +14,37 @@ import java.util.Optional;
 public interface MetaInfoResourceRepository extends JpaRepository<MetaInfoResource, Long> {
 
     @Modifying
-    @Query("DELETE FROM MetaInfoResource m " +
-            "WHERE m.currentName = :path")
-    void deleteByCurrentName(@Param("path") String path);
-
+    @Query("""
+            DELETE FROM MetaInfoResource m
+            WHERE m.owner.id = :userId
+            AND m.currentName = :path
+            """)
+    void deleteByCurrentName(@Param("userId") Long userId,
+                             @Param("path") String path);
     Optional<MetaInfoResource> findByOwnerIdAndCurrentName(Long userId, String path);
 
-    @Query("SELECT m FROM MetaInfoResource m " +
-            "WHERE m.owner.id = :userId " +
-            "AND LOWER(m.currentName) LIKE LOWER(:path) " +
-            "ORDER BY m.currentName ASC")
+    @Query("""
+            SELECT m
+            FROM MetaInfoResource m
+            WHERE m.owner.id = :userId
+            AND LOWER(m.currentName) LIKE LOWER(:path)
+            ORDER BY m.currentName ASC
+            """)
     List<MetaInfoResource> searchByOwnerIdAndPath(@Param("userId") Long userId,
                                                   @Param("path") String path);
 
-    @Query("SELECT m FROM MetaInfoResource m " +
-            "WHERE m.owner.id = :userId " +
-            "AND m.currentName <> :path " +
-            "AND ( " +
-            "  (:path = '' AND m.currentName NOT LIKE '%/%/%') " +
-            "  OR " +
-            "  (:path != '' AND m.currentName LIKE :path || '%' " +
-            "      AND m.currentName NOT LIKE :path || '%/%') " +
-            ")")
+    @Query("""
+            SELECT m
+            FROM MetaInfoResource m
+            WHERE m.owner.id = :userId
+              AND m.currentName <> :path
+              AND (
+                  (:path = '' AND m.currentName NOT LIKE '%/_%')
+                  OR
+                  (:path <> '' AND m.currentName LIKE CONCAT(:path, '%')
+                      AND m.currentName NOT LIKE CONCAT(:path, '%/_%'))
+              )
+            """)
     List<MetaInfoResource> findByDirectory(@Param("userId") Long userId,
-                                        @Param("path") String path);
+                                           @Param("path") String path);
 }
