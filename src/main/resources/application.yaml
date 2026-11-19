@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
   datasource:
     url: jdbc:postgresql://localhost:5000/file_storage
     username: root
@@ -10,8 +14,8 @@ spring:
     hibernate.ddl-auto: validate
     show-sql: true
 
-logging:
-  level:
-    org:
-      springframework:
-        security: TRACE
+#logging:
+#  level:
+#    org:
+#      springframework:
+#        security: TRACE

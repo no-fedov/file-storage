@@ -13,6 +13,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 @Configuration
 @EnableWebSecurity
@@ -22,14 +23,17 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
+                .anonymous(AbstractHttpConfigurer::disable)
                 .securityMatchers(matcher -> matcher.requestMatchers("/api/**"))
-//                .securityContext(context ->
-//                        context.securityContextRepository(contextRepository)
-//                                .requireExplicitSave(true))
+                .securityContext(context ->
+                        context.securityContextRepository(new HttpSessionSecurityContextRepository()))
                 .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
-                .authorizeHttpRequests(auth ->
-                        auth.requestMatchers("/**").permitAll())
+                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                        .maximumSessions(1))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/auth/sign-in", "/api/auth/sign-up").permitAll()
+                        .anyRequest().authenticated()
+                )
                 .build();
     }
 
