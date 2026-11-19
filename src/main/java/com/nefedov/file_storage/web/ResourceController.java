@@ -1,0 +1,63 @@
+package com.nefedov.file_storage.web;
+
+import com.nefedov.file_storage.dto.ResourceInfo;
+import com.nefedov.file_storage.service.ResourceService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.Collection;
+import java.util.List;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/resource")
+public class ResourceController {
+
+    private final ResourceService resourceService;
+
+    @GetMapping
+    public ResourceInfo info(@RequestParam String path) {
+        return resourceService.info(path);
+    }
+
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@RequestParam String path) {
+        resourceService.delete(path);
+    }
+
+//    @GetMapping("/download")
+//    public ResponseEntity<OutputStream> download(@RequestParam String path) {
+//       return ResponseEntity.ok()
+//               .contentType(MediaType.APPLICATION_OCTET_STREAM)
+//               .body(resourceService.download(path));
+//    }
+
+    @PostMapping("/move")
+    public ResourceInfo move(@RequestParam String from, @RequestParam String to) {
+        return resourceService.move(from, to);
+    }
+
+    @GetMapping("/search")
+    public List<ResourceInfo> search(@RequestParam String query) {
+        return resourceService.search(query);
+    }
+
+    @PostMapping
+    public Collection<ResourceInfo> upload(@RequestParam("path") String path,
+                                           @RequestParam("object") List<MultipartFile> multipartFiles) throws IOException {
+        List<MultipartFileAdapter> list = multipartFiles.stream()
+                .map(MultipartFileAdapter::new)
+                .toList();
+        return resourceService.upload(list, path);
+    }
+}
