@@ -32,8 +32,7 @@ public class SecurityConfig {
                         .maximumSessions(1))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/sign-in", "/api/auth/sign-up").permitAll()
-                        .anyRequest().authenticated()
-                )
+                        .anyRequest().authenticated())
                 .build();
     }
 

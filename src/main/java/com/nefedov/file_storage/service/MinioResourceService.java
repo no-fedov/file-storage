@@ -14,6 +14,7 @@ import io.minio.StatObjectArgs;
 import io.minio.StatObjectResponse;
 import io.minio.errors.MinioException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ import java.io.InputStream;
 
 import static com.nefedov.file_storage.config.MinioConfig.BUCKET_NAME;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MinioResourceService {
@@ -46,7 +48,7 @@ public class MinioResourceService {
                     .object(objectName)
                     .build());
             Long currentUserId = userService.getCurrentUserId();
-            metaInfoResourceRepository.deleteByCurrentName(currentUserId,path);
+            metaInfoResourceRepository.deleteByCurrentName(currentUserId, path);
         } catch (MinioException e) {
             throw new RuntimeException(e);
         }
@@ -69,17 +71,17 @@ public class MinioResourceService {
         User owner = userRepository.findById(currentUserId).orElseThrow();
         String correctPath = strategy.correctPath(path);
         MetaInfoResource metaInfoResource = new MetaInfoResource(path, correctPath, 0L, owner);
-        metaInfoResourceRepository.save(metaInfoResource);
         try {
             if (path.endsWith("/")) {
                 uploadFolder(correctPath);
             } else {
                 uploadObject(inputStream, correctPath);
             }
+            metaInfoResourceRepository.save(metaInfoResource);
             return getResourceInfo(path);
-        } catch (MinioException e) {
-            metaInfoResourceRepository.delete(metaInfoResource);
-            throw new RuntimeException(e);
+        } catch (Exception e) {
+            log.error("Failed to upload resource: {}", path, e);
+            throw new RuntimeException("Failed to upload resource", e);
         }
     }
 
