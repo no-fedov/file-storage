@@ -49,7 +49,8 @@ public class MinioResourceService {
                     .build());
             Long currentUserId = userService.getCurrentUserId();
             metaInfoResourceRepository.deleteByCurrentName(currentUserId, path);
-        } catch (MinioException e) {
+        } catch (Exception e) {
+            log.error("Failed to delete resource: path {}", path, e);
             throw new RuntimeException(e);
         }
     }
