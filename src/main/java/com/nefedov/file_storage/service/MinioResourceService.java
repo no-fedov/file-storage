@@ -62,7 +62,8 @@ public class MinioResourceService {
                     .bucket(BUCKET_NAME)
                     .object(correctPath)
                     .build());
-        } catch (MinioException e) {
+        } catch (Exception e) {
+            log.error("Failed to download resource: path {}", path, e);
             throw new RuntimeException(e);
         }
     }

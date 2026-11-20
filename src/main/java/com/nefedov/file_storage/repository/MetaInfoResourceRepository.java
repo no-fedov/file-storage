@@ -17,21 +17,32 @@ public interface MetaInfoResourceRepository extends JpaRepository<MetaInfoResour
     @Query("""
             DELETE FROM MetaInfoResource m
             WHERE m.owner.id = :userId
-            AND m.currentName = :path
+              AND m.currentName = :path
             """)
     void deleteByCurrentName(@Param("userId") Long userId,
                              @Param("path") String path);
+
     Optional<MetaInfoResource> findByOwnerIdAndCurrentName(Long userId, String path);
 
     @Query("""
             SELECT m
             FROM MetaInfoResource m
             WHERE m.owner.id = :userId
-            AND LOWER(m.currentName) LIKE LOWER(:path)
+              AND LOWER(m.currentName) LIKE LOWER(:path)
             ORDER BY m.currentName ASC
             """)
     List<MetaInfoResource> searchByOwnerIdAndPath(@Param("userId") Long userId,
                                                   @Param("path") String path);
+
+    @Query("""
+            SELECT m
+            FROM MetaInfoResource m
+            WHERE m.owner.id = :userId
+              AND m.currentName LIKE CONCAT(:path, '%')
+            ORDER BY m.currentName ASC
+            """)
+    List<MetaInfoResource> findDirectoryContentsRecursive(@Param("userId") Long userId,
+                                                          @Param("path") String path);
 
     @Query("""
             SELECT m
