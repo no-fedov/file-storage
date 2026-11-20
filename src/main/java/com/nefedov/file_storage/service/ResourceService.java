@@ -106,7 +106,6 @@ public class ResourceService {
         }
         try {
             minioResourceService.delete(path);
-            metaInfoResourceRepository.deleteByCurrentName(userId, path);
             return true;
         } catch (Exception e) {
             log.error("Failed to delete resource: {}", path, e);
