@@ -59,22 +59,6 @@ public class AuthController {
         return ResponseEntity.ok(new UserDto(authRequest.username()));
     }
 
-//    @PostMapping("/sign-in")
-//    public UserDto authorization(@RequestBody UserAuthRequest authRequest,
-//                                 HttpServletRequest request,
-//                                 HttpServletResponse response) {
-//        UsernamePasswordAuthenticationToken authToken =
-//                new UsernamePasswordAuthenticationToken(
-//                        authRequest.username(),
-//                        authRequest.password()
-//                );
-//        Authentication authentication = authenticationManager.authenticate(authToken);
-//        SecurityContextHolder.getContext().setAuthentication(authentication);
-//        request.getSession(true);
-//        log.info("User '{}' successfully logged in.", authRequest.username());
-//        return new UserDto(authRequest.username());
-//    }
-
     @PostMapping("/sign-out")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout() {
