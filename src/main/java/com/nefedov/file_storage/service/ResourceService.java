@@ -5,6 +5,7 @@ import com.nefedov.file_storage.dto.UploadableFile;
 import com.nefedov.file_storage.entity.MetaInfoResource;
 import com.nefedov.file_storage.repository.MetaInfoResourceRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ResourceService {
@@ -28,12 +30,10 @@ public class ResourceService {
         return minioResourceService.info(path);
     }
 
-    // TODO: delete directory resource
     public void delete(String path) {
-        if (path.endsWith("/")) {
-//            metaInfoResourceRepository.findByDirectory()
-        } else {
-            minioResourceService.delete(path);
+        Long userId = userService.getCurrentUserId();
+        if (!deleteRecursively(userId, path)) {
+            throw new RuntimeException("Failed to delete resource: " + path);
         }
     }
 
@@ -76,6 +76,35 @@ public class ResourceService {
             result.add(upload);
         }
         return result;
+    }
+
+    private boolean deleteRecursively(Long userId, String path) {
+        boolean success = true;
+        if (path.endsWith("/")) {
+            List<MetaInfoResource> resources =
+                    metaInfoResourceRepository.findByDirectory(userId, path);
+
+            for (MetaInfoResource resource : resources) {
+                boolean deleted = deleteRecursively(
+                        userId,
+                        resource.getCurrentName()
+                );
+                if (!deleted) {
+                    success = false;
+                }
+            }
+        }
+        if (!success) {
+            return false;
+        }
+        try {
+            minioResourceService.delete(path);
+            metaInfoResourceRepository.deleteByCurrentName(userId, path);
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to delete resource: {}", path, e);
+            return false;
+        }
     }
 
     private InputStream zipStream(List<String> paths) throws IOException {
