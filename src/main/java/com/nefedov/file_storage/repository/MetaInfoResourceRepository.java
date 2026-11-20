@@ -28,7 +28,7 @@ public interface MetaInfoResourceRepository extends JpaRepository<MetaInfoResour
             SELECT m
             FROM MetaInfoResource m
             WHERE m.owner.id = :userId
-              AND LOWER(m.currentName) LIKE LOWER(:path)
+              AND LOWER(m.currentName) LIKE LOWER(CONCAT('%', :path, '%'))
             ORDER BY m.currentName ASC
             """)
     List<MetaInfoResource> searchByOwnerIdAndPath(@Param("userId") Long userId,
