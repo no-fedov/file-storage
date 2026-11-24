@@ -37,6 +37,22 @@ services:
       postgres:
         condition: service_healthy
 
+  redis:
+    image: redis:8.12.0
+    networks:
+      - file_storage_net
+    volumes:
+      - ./infrastructure/redis/users.acl:/usr/local/etc/redis/users.acl
+    command: redis-server --aclfile /usr/local/etc/redis/users.acl
+    ports:
+      - "6380:6379"
+    restart: always
+#    healthcheck:
+#      test: [ "CMD-SHELL", "pg_isready" ]
+#      interval: 10s
+#      timeout: 5s
+#      retries: 5
+
 volumes:
   postgres:
 

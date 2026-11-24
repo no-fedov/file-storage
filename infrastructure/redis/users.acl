@@ -1,0 +1,3 @@
+user default off
+
+user my_user on >my_user_password ~* +@all
