@@ -52,8 +52,8 @@ public class AuthController {
         Authentication authentication = authenticationManager.authenticate(authToken);
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        HttpSessionSecurityContextRepository repo = new HttpSessionSecurityContextRepository();
-        repo.saveContext(SecurityContextHolder.getContext(), request, response);
+//        HttpSessionSecurityContextRepository repo = new HttpSessionSecurityContextRepository();
+//        repo.saveContext(SecurityContextHolder.getContext(), request, response);
 
         log.info("User '{}' successfully logged in.", authRequest.username());
         return ResponseEntity.ok(new UserDto(authRequest.username()));
