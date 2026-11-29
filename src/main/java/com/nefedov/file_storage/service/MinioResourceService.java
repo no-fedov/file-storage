@@ -1,5 +1,6 @@
 package com.nefedov.file_storage.service;
 
+import com.nefedov.file_storage.config.MinioConfig;
 import com.nefedov.file_storage.dto.ResourceInfo;
 import com.nefedov.file_storage.entity.MetaInfoResource;
 import com.nefedov.file_storage.entity.User;
@@ -21,14 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
-import static com.nefedov.file_storage.config.MinioConfig.BUCKET_NAME;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MinioResourceService {
 
     private final MinioClient minioClient;
+    private final MinioConfig minioConfig;
     private final ResourceInfoMapper resourceInfoMapper;
     private final MetaInfoResourceRepository metaInfoResourceRepository;
     private final MinioResourcePathStrategy strategy;
@@ -44,7 +44,7 @@ public class MinioResourceService {
         try {
             String objectName = strategy.getObjectNameByPath(path);
             minioClient.removeObject(RemoveObjectArgs.builder()
-                    .bucket(BUCKET_NAME)
+                    .bucket(minioConfig.getBucketName())
                     .object(objectName)
                     .build());
             Long currentUserId = userService.getCurrentUserId();
@@ -59,7 +59,7 @@ public class MinioResourceService {
         String correctPath = strategy.correctPath(path);
         try {
             return minioClient.getObject(GetObjectArgs.builder()
-                    .bucket(BUCKET_NAME)
+                    .bucket(minioConfig.getBucketName())
                     .object(correctPath)
                     .build());
         } catch (Exception e) {
@@ -90,7 +90,7 @@ public class MinioResourceService {
     private void uploadFolder(String path) throws MinioException {
         minioClient.putObject(
                 PutObjectArgs.builder()
-                        .bucket(BUCKET_NAME)
+                        .bucket(minioConfig.getBucketName())
                         .object(path)
                         .stream(new ByteArrayInputStream(new byte[]{}), 0L, -1L)
                         .build());
@@ -98,7 +98,7 @@ public class MinioResourceService {
 
     private void uploadObject(InputStream inputStream, String path) throws MinioException {
         minioClient.putObject(PutObjectArgs.builder()
-                .bucket(BUCKET_NAME)
+                .bucket(minioConfig.getBucketName())
                 .object(path)
                 .stream(inputStream, -1L, 10485760L)
                 .build());
@@ -108,7 +108,7 @@ public class MinioResourceService {
         MetaInfoResource metaInfoResource = metaInfoResourceRepository
                 .findByOwnerIdAndCurrentName(userService.getCurrentUserId(), path)
                 .orElseThrow();
-        StatObjectResponse objectInfo = getObjectInfo(BUCKET_NAME, strategy.getObjectNameByPath(path));
+        StatObjectResponse objectInfo = getObjectInfo(minioConfig.getBucketName(), strategy.getObjectNameByPath(path));
         metaInfoResource.setSize(objectInfo.size());
         return resourceInfoMapper.toDto(metaInfoResource);
     }
