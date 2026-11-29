@@ -29,8 +29,8 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .anonymous(AbstractHttpConfigurer::disable)
                 .securityMatchers(matcher -> matcher.requestMatchers("/api/**"))
-                .securityContext(context ->
-                        context.securityContextRepository(new HttpSessionSecurityContextRepository()))
+//                .securityContext(context ->
+//                        context.securityContextRepository(new HttpSessionSecurityContextRepository()))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                         .maximumSessions(1))
