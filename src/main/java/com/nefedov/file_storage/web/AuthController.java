@@ -33,12 +33,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserDto registration(@RequestBody UserAuthRequest userRegistration) {
         UserDto registered = userService.register(userRegistration);
-        log.info("A new user with the login \"{}\" has been registered.", userRegistration.username());
+        log.info("A new user with the login '{}' has been registered.", userRegistration.username());
         return registered;
     }
 
     @PostMapping("/sign-in")
-    public ResponseEntity<UserDto> authorization(
+    public UserDto authorization(
             @RequestBody UserAuthRequest authRequest,
             HttpServletRequest request,
             HttpServletResponse response
@@ -52,11 +52,11 @@ public class AuthController {
         Authentication authentication = authenticationManager.authenticate(authToken);
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-//        HttpSessionSecurityContextRepository repo = new HttpSessionSecurityContextRepository();
-//        repo.saveContext(SecurityContextHolder.getContext(), request, response);
+        HttpSessionSecurityContextRepository repo = new HttpSessionSecurityContextRepository();
+        repo.saveContext(SecurityContextHolder.getContext(), request, response);
 
         log.info("User '{}' successfully logged in.", authRequest.username());
-        return ResponseEntity.ok(new UserDto(authRequest.username()));
+        return new UserDto(authRequest.username());
     }
 
     @PostMapping("/sign-out")
