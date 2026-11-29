@@ -78,6 +78,7 @@ public class ResourceService {
 
     public List<ResourceInfo> upload(List<? extends UploadableFile> files, String path) throws IOException {
         List<ResourceInfo> result = new ArrayList<>();
+        // TODO: не создается вложенная папка
         for (UploadableFile file : files) {
             ResourceInfo upload = minioResourceService.upload(file.openStream(), path.concat(file.originalName()));
             result.add(upload);
