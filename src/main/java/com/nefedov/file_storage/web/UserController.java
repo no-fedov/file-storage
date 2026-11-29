@@ -1,21 +1,18 @@
 package com.nefedov.file_storage.web;
 
 import com.nefedov.file_storage.dto.UserDto;
-import org.springframework.security.core.context.SecurityContextHolder;
+import com.nefedov.file_storage.security.UserDetailsAdapter;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/user")
 public class UserController {
 
     @GetMapping("/me")
-    public UserDto currentUser() {
-        String username = (String) Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication())
-                .getPrincipal();
-        return new UserDto(username);
+    public UserDto currentUser(@AuthenticationPrincipal UserDetailsAdapter userDetailsAdapter) {
+        return new UserDto(userDetailsAdapter.getUsername());
     }
 }
