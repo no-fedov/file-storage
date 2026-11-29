@@ -6,8 +6,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-import static com.nefedov.file_storage.dto.ResourceInfo.ResourceType.FILE;
 import static com.nefedov.file_storage.dto.ResourceInfo.ResourceType.DIRECTORY;
+import static com.nefedov.file_storage.dto.ResourceInfo.ResourceType.FILE;
 
 @Component
 public class ResourceInfoMapper {

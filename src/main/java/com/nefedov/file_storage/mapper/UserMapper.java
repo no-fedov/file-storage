@@ -1,7 +1,7 @@
 package com.nefedov.file_storage.mapper;
 
-import com.nefedov.file_storage.dto.UserDto;
 import com.nefedov.file_storage.dto.UserAuthRequest;
+import com.nefedov.file_storage.dto.UserDto;
 import com.nefedov.file_storage.entity.User;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
