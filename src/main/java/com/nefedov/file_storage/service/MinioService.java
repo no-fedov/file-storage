@@ -63,7 +63,7 @@ public class MinioService {
         }
     }
 
-    public void createFolder(String objectName) {
+    public void createDirectory(String objectName) {
         upload(objectName, InputStream.nullInputStream(), 0L);
     }
 }

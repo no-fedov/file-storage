@@ -3,10 +3,14 @@ package com.nefedov.file_storage.service;
 import com.nefedov.file_storage.dto.ResourceInfo;
 import com.nefedov.file_storage.dto.UploadableFile;
 import com.nefedov.file_storage.entity.MetaInfoResource;
+import com.nefedov.file_storage.entity.PendingDeletion;
+import com.nefedov.file_storage.mapper.ResourceInfoMapper;
 import com.nefedov.file_storage.repository.MetaInfoResourceRepository;
+import com.nefedov.file_storage.repository.PendingDeletionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -25,19 +29,39 @@ import java.util.zip.ZipOutputStream;
 @RequiredArgsConstructor
 public class ResourceService {
 
-    private final MinioResourceService minioResourceService;
-    private final MetaInfoResourceRepository metaInfoResourceRepository;
     private final UserService userService;
+    private final MinioService minioService;
+    private final ResourceInfoMapper mapper;
+    private final MetaInfoResourceRepository metaInfoResourceRepository;
+    private final PendingDeletionRepository pendingDeletionRepository;
 
     public ResourceInfo info(String path) {
-        return minioResourceService.info(path);
+        Long userId = userService.getCurrentUserId();
+        MetaInfoResource metaInfo = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path)
+                .orElseThrow(() -> new RuntimeException("Resource not found: '%s'".formatted(path)));
+        return mapper.toDto(metaInfo);
     }
 
+    @Transactional
     public void delete(String path) {
         Long userId = userService.getCurrentUserId();
-        if (!deleteRecursively(userId, path)) {
-            throw new RuntimeException("Failed to delete resource: " + path);
+        List<MetaInfoResource> resources;
+        RuntimeException exception = new RuntimeException("Resource not found: '%s'".formatted(path));
+        // TODO: сделать класс для работы с путями
+        if (path.endsWith("/")) {
+            resources = metaInfoResourceRepository.findDirectoryContentsRecursive(userId, path);
+            if (resources.isEmpty()) {
+                throw exception;
+            }
+        } else {
+            resources = List.of(metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path)
+                    .orElseThrow(() -> exception));
         }
+        List<PendingDeletion> pendingDeletions = resources.stream()
+                .map(e -> new PendingDeletion(e.getObjectName(), e.getOwner()))
+                .toList();
+        pendingDeletionRepository.saveAll(pendingDeletions);
+        metaInfoResourceRepository.deleteAllInBatch(resources);
     }
 
     public InputStream download(String path) {
@@ -56,7 +80,7 @@ public class ResourceService {
                 log.error("Failed to create archive: {}", path);
                 throw new RuntimeException("Failed to create archive: " + path, e);
             }
-        return minioResourceService.download(path);
+        return minioService.download(path);
     }
 
     public ResourceInfo move(String from, String to) {
@@ -65,53 +89,23 @@ public class ResourceService {
                 .orElseThrow();
         metaInfoResource.setCurrentName(to);
         metaInfoResourceRepository.save(metaInfoResource);
-        return minioResourceService.info(to);
+        return mapper.toDto(metaInfoResource);
     }
 
     public List<ResourceInfo> search(String path) {
         Long userId = userService.getCurrentUserId();
-        List<ResourceInfo> resourceInfos = metaInfoResourceRepository.searchByOwnerIdAndPath(userId, path)
-                .stream().map(MetaInfoResource::getCurrentName)
-                .map(minioResourceService::info).toList();
-        return resourceInfos;
+        List<MetaInfoResource> metaInfoResources = metaInfoResourceRepository.searchByOwnerIdAndPath(userId, path);
+        return mapper.toDto(metaInfoResources);
     }
 
     public List<ResourceInfo> upload(List<? extends UploadableFile> files, String path) throws IOException {
         List<ResourceInfo> result = new ArrayList<>();
-        // TODO: не создается вложенная папка
+        // TODO: не создается вложенная папка, нужно отделить файлы
         for (UploadableFile file : files) {
-            ResourceInfo upload = minioResourceService.upload(file.openStream(), path.concat(file.originalName()));
+            ResourceInfo upload = minioService.upload(file.openStream(), path.concat(file.originalName()));
             result.add(upload);
         }
         return result;
-    }
-
-    private boolean deleteRecursively(Long userId, String path) {
-        boolean success = true;
-        if (path.endsWith("/")) {
-            List<MetaInfoResource> resources =
-                    metaInfoResourceRepository.findByDirectory(userId, path);
-
-            for (MetaInfoResource resource : resources) {
-                boolean deleted = deleteRecursively(
-                        userId,
-                        resource.getCurrentName()
-                );
-                if (!deleted) {
-                    success = false;
-                }
-            }
-        }
-        if (!success) {
-            return false;
-        }
-        try {
-            minioResourceService.delete(path);
-            return true;
-        } catch (Exception e) {
-            log.error("Failed to delete resource: {}", path, e);
-            return false;
-        }
     }
 
     private InputStream zipStream(List<String> paths) throws IOException {
@@ -125,7 +119,7 @@ public class ResourceService {
                     ZipEntry zipEntry = new ZipEntry(path);
                     zos.putNextEntry(zipEntry);
                     if (!path.endsWith("/")) {
-                        try (InputStream objectStream = minioResourceService.download(path)) {
+                        try (InputStream objectStream = minioService.download(path)) {
                             int read;
                             while ((read = objectStream.read()) != -1) {
                                 zos.write(read);
