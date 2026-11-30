@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="2026-11-30-15-50-change-constraint-metainformation-table" author="nefedov">
+        <sql>
+            ALTER TABLE metainformation_resource
+            DROP CONSTRAINT IF EXISTS metainformation_resource_current_name_key;
+        </sql>
+
+        <addUniqueConstraint tableName="metainformation_resource"
+                             columnNames="object_name"
+                             constraintName="unique_object_name"/>
+
+        <sql>
+            CREATE UNIQUE INDEX IF NOT EXISTS unique_user_path
+            ON metainformation_resource (user_id, current_name);
+        </sql>
+
+        <dropUniqueConstraint tableName="metainformation_resource"
+                              constraintName="unique_user_object"/>
+    </changeSet>
+</databaseChangeLog>
