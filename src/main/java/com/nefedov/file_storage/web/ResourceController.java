@@ -1,6 +1,7 @@
 package com.nefedov.file_storage.web;
 
 import com.nefedov.file_storage.dto.ResourceInfo;
+import com.nefedov.file_storage.service.PathResource;
 import com.nefedov.file_storage.service.ResourceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.InputStreamResource;
@@ -32,19 +33,19 @@ public class ResourceController {
 
     @GetMapping
     public ResourceInfo info(@RequestParam String path) {
-        return resourceService.info(path);
+        return resourceService.info(new PathResource(path));
     }
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestParam String path) {
-        resourceService.delete(path);
+        resourceService.delete(new PathResource(path));
     }
 
     @GetMapping("/download")
     public ResponseEntity<InputStreamResource> download(
             @RequestParam String path) {
-        InputStream inputStream = resourceService.download(path);
+        InputStream inputStream = resourceService.download(new PathResource(path));
         boolean isDirectory = path.endsWith("/");
         String fileName;
         MediaType contentType;
@@ -74,7 +75,7 @@ public class ResourceController {
 
     @GetMapping("/search")
     public List<ResourceInfo> search(@RequestParam String query) {
-        return resourceService.search(query);
+        return resourceService.search(new PathResource(query));
     }
 
     @PostMapping
@@ -83,6 +84,6 @@ public class ResourceController {
         List<MultipartFileAdapter> list = multipartFiles.stream()
                 .map(MultipartFileAdapter::new)
                 .toList();
-        return resourceService.upload(list, path);
+        return resourceService.upload(list, new PathResource(path));
     }
 }

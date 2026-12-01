@@ -4,9 +4,11 @@ import com.nefedov.file_storage.dto.ResourceInfo;
 import com.nefedov.file_storage.dto.UploadableFile;
 import com.nefedov.file_storage.entity.MetaInfoResource;
 import com.nefedov.file_storage.entity.PendingDeletion;
+import com.nefedov.file_storage.entity.User;
 import com.nefedov.file_storage.mapper.ResourceInfoMapper;
 import com.nefedov.file_storage.repository.MetaInfoResourceRepository;
 import com.nefedov.file_storage.repository.PendingDeletionRepository;
+import com.nefedov.file_storage.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,7 +20,9 @@ import java.io.InputStream;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.zip.ZipEntry;
@@ -31,30 +35,30 @@ public class ResourceService {
 
     private final UserService userService;
     private final MinioService minioService;
+    private final UserRepository userRepository;
     private final ResourceInfoMapper mapper;
     private final MetaInfoResourceRepository metaInfoResourceRepository;
     private final PendingDeletionRepository pendingDeletionRepository;
 
-    public ResourceInfo info(String path) {
+    public ResourceInfo info(PathResource path) {
         Long userId = userService.getCurrentUserId();
-        MetaInfoResource metaInfo = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path)
+        MetaInfoResource metaInfo = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
                 .orElseThrow(() -> new RuntimeException("Resource not found: '%s'".formatted(path)));
         return mapper.toDto(metaInfo);
     }
 
     @Transactional
-    public void delete(String path) {
+    public void delete(PathResource path) {
         Long userId = userService.getCurrentUserId();
         List<MetaInfoResource> resources;
-        RuntimeException exception = new RuntimeException("Resource not found: '%s'".formatted(path));
-        // TODO: сделать класс для работы с путями
-        if (path.endsWith("/")) {
-            resources = metaInfoResourceRepository.findDirectoryContentsRecursive(userId, path);
+        RuntimeException exception = new RuntimeException("Resource not found: '%s'".formatted(path.getValue()));
+        if (path.isDirectory()) {
+            resources = metaInfoResourceRepository.findDirectoryContentsRecursive(userId, path.getValue());
             if (resources.isEmpty()) {
                 throw exception;
             }
         } else {
-            resources = List.of(metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path)
+            resources = List.of(metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
                     .orElseThrow(() -> exception));
         }
         List<PendingDeletion> pendingDeletions = resources.stream()
@@ -64,12 +68,12 @@ public class ResourceService {
         metaInfoResourceRepository.deleteAllInBatch(resources);
     }
 
-    public InputStream download(String path) {
+    public InputStream download(PathResource path) {
         Long userId = userService.getCurrentUserId();
-        if (path.endsWith("/"))
+        if (path.isDirectory())
             try {
                 List<String> paths = metaInfoResourceRepository
-                        .findDirectoryContentsRecursive(userId, path)
+                        .findDirectoryContentsRecursive(userId, path.getValue())
                         .stream()
                         .map(MetaInfoResource::getCurrentName)
                         .toList();
@@ -80,7 +84,7 @@ public class ResourceService {
                 log.error("Failed to create archive: {}", path);
                 throw new RuntimeException("Failed to create archive: " + path, e);
             }
-        return minioService.download(path);
+        return minioService.download(path.getValue());
     }
 
     public ResourceInfo move(String from, String to) {
@@ -92,20 +96,47 @@ public class ResourceService {
         return mapper.toDto(metaInfoResource);
     }
 
-    public List<ResourceInfo> search(String path) {
+    public List<ResourceInfo> search(PathResource path) {
         Long userId = userService.getCurrentUserId();
-        List<MetaInfoResource> metaInfoResources = metaInfoResourceRepository.searchByOwnerIdAndPath(userId, path);
+        List<MetaInfoResource> metaInfoResources = metaInfoResourceRepository.searchByOwnerIdAndPath(userId, path.getValue());
         return mapper.toDto(metaInfoResources);
     }
 
-    public List<ResourceInfo> upload(List<? extends UploadableFile> files, String path) throws IOException {
-        List<ResourceInfo> result = new ArrayList<>();
-        // TODO: не создается вложенная папка, нужно отделить файлы
+    public List<ResourceInfo> upload(List<? extends UploadableFile> files, PathResource path) throws IOException {
+        Long userId = userService.getCurrentUserId();
+        User user = userRepository.findById(userId).orElseThrow();
+        List<MetaInfoResource> metaInfoResources = new ArrayList<>();
+        createDirectoriesIfMissing(files, path, user);
         for (UploadableFile file : files) {
-            ResourceInfo upload = minioService.upload(file.openStream(), path.concat(file.originalName()));
-            result.add(upload);
+            String currentName = path.getValue().concat(file.originalName());
+            String objectName = minioService.getObjectName(userId, currentName);
+            MetaInfoResource metaInfoResource = new MetaInfoResource(currentName, objectName, file.size(), user);
+            metaInfoResourceRepository.save(metaInfoResource);
+            minioService.upload(objectName, file.openStream(), file.size());
+            metaInfoResources.add(metaInfoResource);
         }
-        return result;
+        return mapper.toDto(metaInfoResources);
+    }
+
+    private void createDirectoriesIfMissing(List<? extends UploadableFile> files, PathResource path, User owner) {
+        Set<String> missingDirectories = new HashSet<>();
+        for (UploadableFile file : files) {
+            PathResource pathResource = new PathResource(path.getValue().concat(file.originalName()));
+            PathResource parent = pathResource.parent();
+            while (!parent.isRoot()) {
+                missingDirectories.add(parent.getValue());
+                parent = parent.parent();
+            }
+        }
+        missingDirectories.forEach(System.out::println);
+        // TODO: зашкварчик ходим в бд неопрнднлнггое колво раз
+        missingDirectories.stream().filter(e -> metaInfoResourceRepository.findByOwnerIdAndCurrentName(owner.getId(), e).isEmpty())
+                .forEach(e -> {
+                    String objectName = minioService.getObjectName(owner.getId(), e);
+                    MetaInfoResource metaInfoResource = new MetaInfoResource(e, objectName, 0L, owner);
+                    metaInfoResourceRepository.save(metaInfoResource);
+                    minioService.createDirectory(objectName);
+                });
     }
 
     private InputStream zipStream(List<String> paths) throws IOException {
