@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -17,13 +18,13 @@ import java.io.InputStream;
 public class MinioService {
 
     private final static long UNKNOWN_PART_SIZE = 5L * 1024 * 1024;
-    private final static String OBJECT_NAME_TEMPLATE = "user-%s-files/%s";
+    private final static String OBJECT_NAME_TEMPLATE = "user-%s-files/%s-V%s";
 
     private final MinioClient minioClient;
     private final MinioConfig minioConfig;
 
     public String getObjectName(Long userId, String path) {
-        return OBJECT_NAME_TEMPLATE.formatted(userId, path);
+        return OBJECT_NAME_TEMPLATE.formatted(userId, path, UUID.randomUUID().toString());
     }
 
     public void delete(String objectName) {
