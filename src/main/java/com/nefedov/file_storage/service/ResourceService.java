@@ -39,6 +39,7 @@ public class ResourceService {
     private final ResourceInfoMapper mapper;
     private final MetaInfoResourceRepository metaInfoResourceRepository;
     private final PendingDeletionRepository pendingDeletionRepository;
+    private final DirectoryService directoryService;
 
     public ResourceInfo info(PathResource path) {
         Long userId = userService.getCurrentUserId();
@@ -64,7 +65,7 @@ public class ResourceService {
         List<PendingDeletion> pendingDeletions = resources.stream()
                 .map(e -> new PendingDeletion(e.getObjectName(), e.getOwner()))
                 .toList();
-        pendingDeletionRepository.saveAll(pendingDeletions);
+        pendingDeletionRepository.saveAll(pendingDeletions); // TODO: конфликты при удалении такого же имени (надо че то думать)
         metaInfoResourceRepository.deleteAllInBatch(resources);
     }
 
@@ -128,15 +129,12 @@ public class ResourceService {
                 parent = parent.parent();
             }
         }
-        missingDirectories.forEach(System.out::println);
-        // TODO: зашкварчик ходим в бд неопрнднлнггое колво раз
-        missingDirectories.stream().filter(e -> metaInfoResourceRepository.findByOwnerIdAndCurrentName(owner.getId(), e).isEmpty())
-                .forEach(e -> {
-                    String objectName = minioService.getObjectName(owner.getId(), e);
-                    MetaInfoResource metaInfoResource = new MetaInfoResource(e, objectName, 0L, owner);
-                    metaInfoResourceRepository.save(metaInfoResource);
-                    minioService.createDirectory(objectName);
-                });
+        List<String> existsDirectories = metaInfoResourceRepository.findExists(owner.getId(), missingDirectories)
+                .stream()
+                .map(MetaInfoResource::getCurrentName)
+                .toList();
+        missingDirectories.removeAll(existsDirectories);
+        missingDirectories.forEach(directoryService::mkdir);
     }
 
     private InputStream zipStream(List<String> paths) throws IOException {
