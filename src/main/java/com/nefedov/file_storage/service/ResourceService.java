@@ -52,21 +52,23 @@ public class ResourceService {
     public void delete(PathResource path) {
         Long userId = userService.getCurrentUserId();
         List<MetaInfoResource> resources;
-        RuntimeException exception = new RuntimeException("Resource not found: '%s'".formatted(path.getValue()));
         if (path.isDirectory()) {
             resources = metaInfoResourceRepository.findDirectoryContentsRecursive(userId, path.getValue());
-            if (resources.isEmpty()) {
-                throw exception;
-            }
         } else {
-            resources = List.of(metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
-                    .orElseThrow(() -> exception));
+            resources = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
+                    .map(List::of)
+                    .orElseGet(List::of);
+        }
+        if (resources.isEmpty()) {
+            log.error("Not found resource for deleting");
+            throw new RuntimeException("Resource not found: '%s'".formatted(path.getValue()));
         }
         List<PendingDeletion> pendingDeletions = resources.stream()
                 .map(e -> new PendingDeletion(e.getObjectName(), e.getOwner()))
                 .toList();
-        pendingDeletionRepository.saveAll(pendingDeletions); // TODO: конфликты при удалении такого же имени (надо че то думать)
+        pendingDeletionRepository.saveAll(pendingDeletions);
         metaInfoResourceRepository.deleteAllInBatch(resources);
+        log.info("Sending for deleting resources: {}", resources);
     }
 
     public InputStream download(PathResource path) {
