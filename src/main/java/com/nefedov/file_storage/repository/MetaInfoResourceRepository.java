@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -58,4 +59,13 @@ public interface MetaInfoResourceRepository extends JpaRepository<MetaInfoResour
             """)
     List<MetaInfoResource> findByDirectory(@Param("userId") Long userId,
                                            @Param("path") String path);
+
+    @Query("""
+            SELECT m
+            FROM MetaInfoResource m
+            WHERE m.owner.id = :userId
+            AND m.currentName in :paths
+            """)
+    List<MetaInfoResource> findExists(@Param("userId") Long userId,
+                                      @Param("paths") Collection<String> paths);
 }
