@@ -73,21 +73,19 @@ public class ResourceService {
 
     public InputStream download(PathResource path) {
         Long userId = userService.getCurrentUserId();
-        if (path.isDirectory())
-            try {
-                List<String> paths = metaInfoResourceRepository
-                        .findDirectoryContentsRecursive(userId, path.getValue())
-                        .stream()
-                        .map(MetaInfoResource::getCurrentName)
-                        .toList();
-                log.info("Resources for ZIP archive:");
-                paths.forEach(e -> log.info("ZIP resource: {}", e));
-                return zipStream(paths);
-            } catch (IOException e) {
-                log.error("Failed to create archive: {}", path);
-                throw new RuntimeException("Failed to create archive: " + path, e);
-            }
-        return minioService.download(path.getValue());
+        if (!path.isDirectory()) {
+            MetaInfoResource meta = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
+                    .orElseThrow();
+            return minioService.download(meta.getObjectName());
+        }
+        try {
+            List<MetaInfoResource> metas = metaInfoResourceRepository.findDirectoryContentsRecursive(userId,
+                    path.getValue());
+            return zipStream(metas);
+        } catch (IOException e) {
+            log.error("Failed to create archive: {}", path);
+            throw new RuntimeException("Failed to create archive: " + path, e);
+        }
     }
 
     public ResourceInfo move(String from, String to) {
@@ -139,28 +137,25 @@ public class ResourceService {
         missingDirectories.forEach(directoryService::mkdir);
     }
 
-    private InputStream zipStream(List<String> paths) throws IOException {
+    private InputStream zipStream(List<MetaInfoResource> metas) throws IOException {
         PipedInputStream inputStream = new PipedInputStream();
         PipedOutputStream outputStream = new PipedOutputStream(inputStream);
         CompletableFuture<Void> completion = new CompletableFuture<>();
 
         Thread.startVirtualThread(() -> {
             try (ZipOutputStream zos = new ZipOutputStream(outputStream)) {
-                for (String path : paths) {
-                    ZipEntry zipEntry = new ZipEntry(path);
-                    zos.putNextEntry(zipEntry);
-                    if (!path.endsWith("/")) {
-                        try (InputStream objectStream = minioService.download(path)) {
-                            int read;
-                            while ((read = objectStream.read()) != -1) {
-                                zos.write(read);
-                            }
+                for (MetaInfoResource meta : metas) {
+                    PathResource path = new PathResource(meta.getCurrentName());
+                    zos.putNextEntry(new ZipEntry(meta.getCurrentName()));
+                    if (!path.isDirectory()) {
+                        try (InputStream objectStream = minioService.download(meta.getObjectName())) {
+                            objectStream.transferTo(zos);
                         }
                     }
                     zos.closeEntry();
                 }
                 completion.complete(null);
-                log.info("ZIP archive successfully created. Files count: {}", paths.size());
+                log.info("ZIP archive successfully created. Files count: {}", metas.size());
             } catch (Exception e) {
                 log.error("Failed to create ZIP archive", e);
                 completion.completeExceptionally(e);
