@@ -28,4 +28,8 @@ public class UserDetailsAdapter implements UserDetails {
     public String getUsername() {
         return user.getLogin();
     }
+
+    public Long getId() {
+        return user.getId();
+    }
 }

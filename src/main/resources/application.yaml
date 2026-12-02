@@ -1,17 +1,34 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
   datasource:
-    url: jdbc:postgresql://localhost:5000/file_storage
-    username: root
-    password: secret
+    url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
     configuration:
       maximum-pool-size: 10
-
   jpa:
     hibernate.ddl-auto: validate
     show-sql: true
+  session:
+    data:
+      redis:
+        repository-type: default
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      username: ${REDIS_USER}
+      password: ${REDIS_USER_PASSWORD}
 
-logging:
-  level:
-    org:
-      springframework:
-        security: TRACE
+server:
+  tomcat:
+    max-part-count: 300
+
+minio:
+  bucket-name: ${MINIO_BUCKET_NAME}
+  endpoint: ${MINIO_ENDPOINT}
+  username: ${MINIO_USER}
+  password: ${MINIO_PASSWORD}
