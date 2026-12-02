@@ -13,7 +13,7 @@ public class PendingDeletionService {
     private final PendingDeletionRepository pendingDeletionRepository;
     private final MinioService minioService;
 
-    @Scheduled
+    @Scheduled(fixedDelay = 15_000)
     public void delete() {
         for (PendingDeletion pendingDeletion : pendingDeletionRepository.findTop100ByOrderByIdAsc()) {
             minioService.delete(pendingDeletion.getObjectName());
