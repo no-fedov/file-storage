@@ -5,6 +5,7 @@ import com.nefedov.file_storage.dto.UploadableFile;
 import com.nefedov.file_storage.entity.MetaInfoResource;
 import com.nefedov.file_storage.entity.PendingDeletion;
 import com.nefedov.file_storage.entity.User;
+import com.nefedov.file_storage.exception.ResourceNotFoundException;
 import com.nefedov.file_storage.mapper.ResourceInfoMapper;
 import com.nefedov.file_storage.repository.MetaInfoResourceRepository;
 import com.nefedov.file_storage.repository.PendingDeletionRepository;
@@ -44,7 +45,7 @@ public class ResourceService {
     public ResourceInfo info(PathResource path) {
         Long userId = userService.getCurrentUserId();
         MetaInfoResource metaInfo = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
-                .orElseThrow(() -> new RuntimeException("Resource not found: '%s'".formatted(path)));
+                .orElseThrow(() -> new ResourceNotFoundException(path.getValue()));
         return mapper.toDto(metaInfo);
     }
 
@@ -60,8 +61,7 @@ public class ResourceService {
                     .orElseGet(List::of);
         }
         if (resources.isEmpty()) {
-            log.error("Not found resource for deleting");
-            throw new RuntimeException("Resource not found: '%s'".formatted(path.getValue()));
+            throw new ResourceNotFoundException(path.getValue());
         }
         List<PendingDeletion> pendingDeletions = resources.stream()
                 .map(e -> new PendingDeletion(e.getObjectName(), e.getOwner()))
@@ -73,9 +73,9 @@ public class ResourceService {
 
     public InputStream download(PathResource path) {
         Long userId = userService.getCurrentUserId();
+        MetaInfoResource meta = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
+                .orElseThrow(() -> new ResourceNotFoundException(path.getValue()));
         if (!path.isDirectory()) {
-            MetaInfoResource meta = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
-                    .orElseThrow();
             return minioService.download(meta.getObjectName());
         }
         try {
@@ -88,6 +88,7 @@ public class ResourceService {
         }
     }
 
+    // TODO: не работает для папок,
     public ResourceInfo move(String from, String to) {
         Long userId = userService.getCurrentUserId();
         MetaInfoResource metaInfoResource = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, from)
