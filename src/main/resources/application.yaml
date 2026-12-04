@@ -1,8 +1,8 @@
 spring:
   servlet:
     multipart:
-      max-file-size: 500MB
-      max-request-size: 500MB
+      max-file-size: 20MB
+      max-request-size: 22MB
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
     username: ${POSTGRES_USER}
@@ -11,7 +11,6 @@ spring:
       maximum-pool-size: 10
   jpa:
     hibernate.ddl-auto: validate
-    show-sql: true
   session:
     data:
       redis:
