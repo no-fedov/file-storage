@@ -1,6 +1,7 @@
 package com.nefedov.file_storage.service;
 
 import com.nefedov.file_storage.config.MinioConfig;
+import com.nefedov.file_storage.exception.MinioServiceException;
 import io.minio.GetObjectArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
@@ -35,7 +36,7 @@ public class MinioService {
                     .build());
         } catch (Exception e) {
             log.error("Failed to delete object: '{}'", objectName, e);
-            throw new RuntimeException("Failed to delete object: '%s'".formatted(objectName), e);
+            throw new MinioServiceException("Failed to delete object: '%s'".formatted(objectName), e);
         }
     }
 
@@ -47,7 +48,7 @@ public class MinioService {
                     .build());
         } catch (Exception e) {
             log.error("Failed to download object: '{}'", objectName, e);
-            throw new RuntimeException("Failed to download object: '%s'".formatted(objectName), e);
+            throw new MinioServiceException("Failed to download object: '%s'".formatted(objectName), e);
         }
     }
 
@@ -60,7 +61,7 @@ public class MinioService {
                     .build());
         } catch (Exception e) {
             log.error("Failed to upload object: {}", objectName, e);
-            throw new RuntimeException("Failed to upload object: '%s'".formatted(objectName), e);
+            throw new MinioServiceException("Failed to upload object: '%s'".formatted(objectName), e);
         }
     }
 

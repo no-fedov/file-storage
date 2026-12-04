@@ -12,6 +12,7 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Getter
@@ -20,14 +21,17 @@ import lombok.Setter;
         uniqueConstraints = {
                 @UniqueConstraint(name = "unique_user_object", columnNames = {"user_id", "object_name"})
         })
+@ToString(onlyExplicitlyIncluded = true)
 public class MetaInfoResource {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @ToString.Include
     private Long id;
 
     @Column(name = "current_name", unique = true, nullable = false)
     @Setter
+    @ToString.Include
     private String currentName;
 
     @Column(name = "object_name", nullable = false)

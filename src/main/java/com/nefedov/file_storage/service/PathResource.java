@@ -16,7 +16,7 @@ public class PathResource {
     }
 
     public boolean isDirectory() {
-        return value.endsWith(SEPARATOR);
+        return value.endsWith(SEPARATOR) || isRoot();
     }
 
     public String name() {
