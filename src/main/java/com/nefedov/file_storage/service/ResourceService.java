@@ -5,6 +5,8 @@ import com.nefedov.file_storage.dto.UploadableFile;
 import com.nefedov.file_storage.entity.MetaInfoResource;
 import com.nefedov.file_storage.entity.PendingDeletion;
 import com.nefedov.file_storage.entity.User;
+import com.nefedov.file_storage.exception.MinioServiceException;
+import com.nefedov.file_storage.exception.ResourceAlreadyExistsExceptionImpl;
 import com.nefedov.file_storage.exception.ResourceNotFoundException;
 import com.nefedov.file_storage.mapper.ResourceInfoMapper;
 import com.nefedov.file_storage.repository.MetaInfoResourceRepository;
@@ -12,6 +14,7 @@ import com.nefedov.file_storage.repository.PendingDeletionRepository;
 import com.nefedov.file_storage.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -107,17 +110,29 @@ public class ResourceService {
     public List<ResourceInfo> upload(List<? extends UploadableFile> files, PathResource path) throws IOException {
         Long userId = userService.getCurrentUserId();
         User user = userRepository.findById(userId).orElseThrow();
-        List<MetaInfoResource> metaInfoResources = new ArrayList<>();
+        List<MetaInfoResource> savedResources = new ArrayList<>();
         createDirectoriesIfMissing(files, path, user);
         for (UploadableFile file : files) {
             String currentName = path.getValue().concat(file.originalName());
             String objectName = minioService.getObjectName(userId, currentName);
             MetaInfoResource metaInfoResource = new MetaInfoResource(currentName, objectName, file.size(), user);
-            metaInfoResourceRepository.save(metaInfoResource);
-            minioService.upload(objectName, file.openStream(), file.size());
-            metaInfoResources.add(metaInfoResource);
+            try {
+                metaInfoResourceRepository.save(metaInfoResource);
+                minioService.upload(objectName, file.openStream(), file.size());
+            } catch (DataIntegrityViolationException | MinioServiceException ex) {
+                metaInfoResourceRepository.deleteAllInBatch(savedResources);
+                List<PendingDeletion> pendingDeletions = savedResources.stream()
+                        .map(e -> new PendingDeletion(e.getObjectName(), user))
+                        .toList();
+                pendingDeletionRepository.saveAll(pendingDeletions);
+                if (ex instanceof DataIntegrityViolationException) {
+                    throw new ResourceAlreadyExistsExceptionImpl(currentName);
+                }
+                throw ex;
+            }
+            savedResources.add(metaInfoResource);
         }
-        return mapper.toDto(metaInfoResources);
+        return mapper.toDto(savedResources);
     }
 
     private void createDirectoriesIfMissing(List<? extends UploadableFile> files, PathResource path, User owner) {
@@ -158,7 +173,7 @@ public class ResourceService {
                 completion.complete(null);
                 log.info("ZIP archive successfully created. Files count: {}", metas.size());
             } catch (Exception e) {
-                log.error("Failed to create ZIP archive", e);
+                log.warn("Failed to create ZIP archive", e);
                 completion.completeExceptionally(e);
                 try {
                     outputStream.close();
