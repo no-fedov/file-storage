@@ -31,3 +31,6 @@ minio:
   endpoint: ${MINIO_ENDPOINT}
   username: ${MINIO_USER}
   password: ${MINIO_PASSWORD}
+
+springdoc:
+  override-with-generic-response: false

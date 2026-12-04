@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class LoginSession {
+public class LoginSessionService {
 
     private final SecurityContextRepository securityContextRepository;
     private final SecurityContextLogoutHandler logoutHandler;
