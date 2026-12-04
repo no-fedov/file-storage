@@ -6,7 +6,7 @@ import com.nefedov.file_storage.entity.MetaInfoResource;
 import com.nefedov.file_storage.entity.PendingDeletion;
 import com.nefedov.file_storage.entity.User;
 import com.nefedov.file_storage.exception.MinioServiceException;
-import com.nefedov.file_storage.exception.ResourceAlreadyExistsExceptionImpl;
+import com.nefedov.file_storage.exception.ResourceAlreadyExistsException;
 import com.nefedov.file_storage.exception.ResourceNotFoundException;
 import com.nefedov.file_storage.mapper.ResourceInfoMapper;
 import com.nefedov.file_storage.repository.MetaInfoResourceRepository;
@@ -26,7 +26,6 @@ import java.io.PipedOutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -92,24 +91,42 @@ public class ResourceService {
         }
     }
 
-    // TODO: не работает для папок,
     public ResourceInfo move(PathResource from, PathResource to) {
         Long userId = userService.getCurrentUserId();
         MetaInfoResource currentResource = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, from.getValue())
                 .orElseThrow(() -> new ResourceNotFoundException(from.getValue()));
-
-        if (!from.isDirectory()) {
-            return moveResource(currentResource, from, to);
-        } else {
-            // перемещаем дирректорию
-            return null;
+        try {
+            if (!from.isDirectory()) {
+                return moveResource(currentResource, from, to);
+            } else {
+                return moveDirectory(currentResource, from, to);
+            }
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResourceAlreadyExistsException(to.name());
         }
+    }
+
+    private ResourceInfo moveDirectory(MetaInfoResource currentResource,
+                                       PathResource from,
+                                       PathResource to) {
+        Long userId = currentResource.getOwner().getId();
+        PathResource parent = to.parent();
+        validateDirectory(parent, userId);
+        List<MetaInfoResource> resources = metaInfoResourceRepository.findDirectoryContentsRecursive(userId, from.getValue());
+        for (MetaInfoResource resource : resources) {
+            String oldDirectory = from.getValue();
+            String newName = resource.getCurrentName().replaceFirst(oldDirectory, to.getValue());
+            resource.setCurrentName(newName);
+        }
+        metaInfoResourceRepository.saveAll(resources);
+        return mapper.toDto(currentResource);
     }
 
     private ResourceInfo moveResource(MetaInfoResource currentResource,
                                       PathResource from,
                                       PathResource to) {
-        Long userId = currentResource.getOwner().getId();        String newCurrentName;
+        Long userId = currentResource.getOwner().getId();
+        String newCurrentName;
         if (to.isDirectory()) {
             validateDirectory(to, userId);
             newCurrentName = to.getValue().concat(from.name());
@@ -156,7 +173,7 @@ public class ResourceService {
                         .toList();
                 pendingDeletionRepository.saveAll(pendingDeletions);
                 if (ex instanceof DataIntegrityViolationException) {
-                    throw new ResourceAlreadyExistsExceptionImpl(currentName);
+                    throw new ResourceAlreadyExistsException(currentName);
                 }
                 throw ex;
             }
