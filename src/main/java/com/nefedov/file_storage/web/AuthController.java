@@ -31,7 +31,7 @@ public class AuthController {
                                 HttpServletRequest request,
                                 HttpServletResponse response) {
         UserDto registered = userService.register(userRegistration);
-        log.info("A new user with the login '{}' has been registered.", userRegistration.username());
+        log.trace("A new user with the login '{}' has been registered.", userRegistration.username());
         return registered;
     }
 
@@ -41,7 +41,7 @@ public class AuthController {
                                  HttpServletResponse response) {
         var authentication = authService.authenticate(authRequest);
         loginSession.start(authentication, request, response);
-        log.info("User '{}' successfully logged in.", authRequest.username());
+        log.trace("User '{}' successfully logged in.", authRequest.username());
         return new UserDto(authRequest.username());
     }
 

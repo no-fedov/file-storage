@@ -69,9 +69,10 @@ public class ResourceService {
         List<PendingDeletion> pendingDeletions = resources.stream()
                 .map(e -> new PendingDeletion(e.getObjectName(), e.getOwner()))
                 .toList();
+        // TODO: по логам много запросов, пачкой надо сохранить?
         pendingDeletionRepository.saveAll(pendingDeletions);
         metaInfoResourceRepository.deleteAllInBatch(resources);
-        log.info("Sending for deleting resources: {}", resources);
+        log.trace("Sending for deleting resources: {}", resources);
     }
 
     public InputStream download(PathResource path) {
@@ -91,6 +92,7 @@ public class ResourceService {
         }
     }
 
+    @Transactional
     public ResourceInfo move(PathResource from, PathResource to) {
         Long userId = userService.getCurrentUserId();
         MetaInfoResource currentResource = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, from.getValue())
@@ -104,6 +106,40 @@ public class ResourceService {
         } catch (DataIntegrityViolationException ex) {
             throw new ResourceAlreadyExistsException(to.name());
         }
+    }
+
+    public List<ResourceInfo> search(PathResource path) {
+        Long userId = userService.getCurrentUserId();
+        List<MetaInfoResource> metaInfoResources = metaInfoResourceRepository.searchByOwnerIdAndPath(userId, path.getValue());
+        return mapper.toDto(metaInfoResources);
+    }
+
+    public List<ResourceInfo> upload(List<? extends UploadableFile> files, PathResource path) throws IOException {
+        Long userId = userService.getCurrentUserId();
+        User user = userRepository.findById(userId).orElseThrow();
+        List<MetaInfoResource> savedResources = new ArrayList<>();
+        createDirectoriesIfMissing(files, path, user);
+        for (UploadableFile file : files) {
+            String currentName = path.getValue().concat(file.originalName());
+            String objectName = minioService.getObjectName(userId, currentName);
+            MetaInfoResource metaInfoResource = new MetaInfoResource(currentName, objectName, file.size(), user);
+            try {
+                metaInfoResourceRepository.save(metaInfoResource);
+                minioService.upload(objectName, file.openStream(), file.size());
+            } catch (DataIntegrityViolationException | MinioServiceException ex) {
+                metaInfoResourceRepository.deleteAllInBatch(savedResources);
+                List<PendingDeletion> pendingDeletions = savedResources.stream()
+                        .map(e -> new PendingDeletion(e.getObjectName(), user))
+                        .toList();
+                pendingDeletionRepository.saveAll(pendingDeletions);
+                if (ex instanceof DataIntegrityViolationException) {
+                    throw new ResourceAlreadyExistsException(currentName);
+                }
+                throw ex;
+            }
+            savedResources.add(metaInfoResource);
+        }
+        return mapper.toDto(savedResources);
     }
 
     private ResourceInfo moveDirectory(MetaInfoResource currentResource,
@@ -146,40 +182,6 @@ public class ResourceService {
         }
         metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
                 .orElseThrow(() -> new ResourceNotFoundException(path.getValue()));
-    }
-
-    public List<ResourceInfo> search(PathResource path) {
-        Long userId = userService.getCurrentUserId();
-        List<MetaInfoResource> metaInfoResources = metaInfoResourceRepository.searchByOwnerIdAndPath(userId, path.getValue());
-        return mapper.toDto(metaInfoResources);
-    }
-
-    public List<ResourceInfo> upload(List<? extends UploadableFile> files, PathResource path) throws IOException {
-        Long userId = userService.getCurrentUserId();
-        User user = userRepository.findById(userId).orElseThrow();
-        List<MetaInfoResource> savedResources = new ArrayList<>();
-        createDirectoriesIfMissing(files, path, user);
-        for (UploadableFile file : files) {
-            String currentName = path.getValue().concat(file.originalName());
-            String objectName = minioService.getObjectName(userId, currentName);
-            MetaInfoResource metaInfoResource = new MetaInfoResource(currentName, objectName, file.size(), user);
-            try {
-                metaInfoResourceRepository.save(metaInfoResource);
-                minioService.upload(objectName, file.openStream(), file.size());
-            } catch (DataIntegrityViolationException | MinioServiceException ex) {
-                metaInfoResourceRepository.deleteAllInBatch(savedResources);
-                List<PendingDeletion> pendingDeletions = savedResources.stream()
-                        .map(e -> new PendingDeletion(e.getObjectName(), user))
-                        .toList();
-                pendingDeletionRepository.saveAll(pendingDeletions);
-                if (ex instanceof DataIntegrityViolationException) {
-                    throw new ResourceAlreadyExistsException(currentName);
-                }
-                throw ex;
-            }
-            savedResources.add(metaInfoResource);
-        }
-        return mapper.toDto(savedResources);
     }
 
     private void createDirectoriesIfMissing(List<? extends UploadableFile> files, PathResource path, User owner) {
