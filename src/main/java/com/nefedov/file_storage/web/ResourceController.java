@@ -189,8 +189,9 @@ public class ResourceController {
     })
     @GetMapping("/download")
     public ResponseEntity<InputStreamResource> download(@RequestParam String path) {
-        InputStream inputStream = resourceService.download(new PathResource(path));
-        boolean isDirectory = path.endsWith("/");
+        PathResource pathResource = new PathResource(path);
+        InputStream inputStream = resourceService.download(pathResource);
+        boolean isDirectory = pathResource.isDirectory();
         String fileName;
         MediaType contentType;
         if (isDirectory) {
