@@ -70,7 +70,7 @@ public class ResourceController {
 
     @PostMapping("/move")
     public ResourceInfo move(@RequestParam String from, @RequestParam String to) {
-        return resourceService.move(from, to);
+        return resourceService.move(new PathResource(from), new PathResource(to));
     }
 
     @GetMapping("/search")

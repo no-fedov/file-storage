@@ -26,6 +26,7 @@ import java.io.PipedOutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -92,13 +93,42 @@ public class ResourceService {
     }
 
     // TODO: не работает для папок,
-    public ResourceInfo move(String from, String to) {
+    public ResourceInfo move(PathResource from, PathResource to) {
         Long userId = userService.getCurrentUserId();
-        MetaInfoResource metaInfoResource = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, from)
-                .orElseThrow();
-        metaInfoResource.setCurrentName(to);
-        metaInfoResourceRepository.save(metaInfoResource);
-        return mapper.toDto(metaInfoResource);
+        MetaInfoResource currentResource = metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, from.getValue())
+                .orElseThrow(() -> new ResourceNotFoundException(from.getValue()));
+
+        if (!from.isDirectory()) {
+            return moveResource(currentResource, from, to);
+        } else {
+            // перемещаем дирректорию
+            return null;
+        }
+    }
+
+    private ResourceInfo moveResource(MetaInfoResource currentResource,
+                                      PathResource from,
+                                      PathResource to) {
+        Long userId = currentResource.getOwner().getId();        String newCurrentName;
+        if (to.isDirectory()) {
+            validateDirectory(to, userId);
+            newCurrentName = to.getValue().concat(from.name());
+        } else {
+            PathResource parent = to.parent();
+            validateDirectory(parent, userId);
+            newCurrentName = to.getValue();
+        }
+        currentResource.setCurrentName(newCurrentName);
+        metaInfoResourceRepository.save(currentResource);
+        return mapper.toDto(currentResource);
+    }
+
+    private void validateDirectory(PathResource path, Long userId) {
+        if (path.isRoot()) {
+            return;
+        }
+        metaInfoResourceRepository.findByOwnerIdAndCurrentName(userId, path.getValue())
+                .orElseThrow(() -> new ResourceNotFoundException(path.getValue()));
     }
 
     public List<ResourceInfo> search(PathResource path) {
