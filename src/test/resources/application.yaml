@@ -1,0 +1,38 @@
+spring:
+  config:
+    import: "optional:classpath:/env.properties"
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 22MB
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    configuration:
+      maximum-pool-size: 10
+  jpa:
+    hibernate.ddl-auto: validate
+  session:
+    data:
+      redis:
+        repository-type: default
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      username: ${REDIS_USER}
+      password: ${REDIS_USER_PASSWORD}
+
+server:
+  tomcat:
+    max-part-count: 300
+
+minio:
+  bucket-name: ${MINIO_BUCKET_NAME}
+  endpoint: ${MINIO_ENDPOINT}
+  username: ${MINIO_USER}
+  password: ${MINIO_PASSWORD}
+
+springdoc:
+  override-with-generic-response: false
