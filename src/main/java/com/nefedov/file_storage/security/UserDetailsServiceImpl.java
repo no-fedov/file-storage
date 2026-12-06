@@ -1,5 +1,6 @@
 package com.nefedov.file_storage.security;
 
+import com.nefedov.file_storage.exception.BadCredentialException;
 import com.nefedov.file_storage.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -17,6 +18,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         return userRepository.findByLogin(username)
                 .map(UserDetailsAdapter::new)
-                .orElseThrow();
+                .orElseThrow(BadCredentialException::new);
     }
 }

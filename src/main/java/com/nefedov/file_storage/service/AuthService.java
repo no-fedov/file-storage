@@ -17,8 +17,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
 
     public Authentication authenticate(UserAuthRequest authRequest) {
-        UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(authRequest.username(),
-                authRequest.password());
+        var authToken = new UsernamePasswordAuthenticationToken(authRequest.username(), authRequest.password());
         return authenticationManager.authenticate(authToken);
     }
 }
