@@ -25,6 +25,7 @@ public interface MetaInfoResourceRepository extends JpaRepository<MetaInfoResour
 
     Optional<MetaInfoResource> findByOwnerIdAndCurrentName(Long userId, String path);
 
+    //TODO: много лишнего выдает
     @Query("""
             SELECT m
             FROM MetaInfoResource m
