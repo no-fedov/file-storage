@@ -3,6 +3,7 @@ package com.nefedov.file_storage.web;
 import com.nefedov.file_storage.dto.ApiError;
 import com.nefedov.file_storage.exception.AlreadyExistsException;
 import com.nefedov.file_storage.exception.NotFoundException;
+import com.nefedov.file_storage.exception.BadCredentialException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AlreadyExistsException.class)
     public ApiError handleAlreadyExistsException(AlreadyExistsException ex, HttpServletRequest rq) {
         return errorMessage(HttpStatus.CONFLICT, ex, rq);
+    }
+
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ExceptionHandler(BadCredentialException.class)
+    public ApiError handleUnauthorizedException(BadCredentialException ex, HttpServletRequest rq){
+        return errorMessage(HttpStatus.UNAUTHORIZED, ex, rq);
     }
 
     private ApiError errorMessage(HttpStatus httpStatus, Exception ex, HttpServletRequest rq) {

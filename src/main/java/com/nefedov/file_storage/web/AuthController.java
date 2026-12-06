@@ -3,6 +3,7 @@ package com.nefedov.file_storage.web;
 import com.nefedov.file_storage.dto.ApiError;
 import com.nefedov.file_storage.dto.UserAuthRequest;
 import com.nefedov.file_storage.dto.UserDto;
+import com.nefedov.file_storage.exception.BadCredentialException;
 import com.nefedov.file_storage.service.AuthService;
 import com.nefedov.file_storage.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -126,8 +128,12 @@ public class AuthController {
     public UserDto authentication(@RequestBody UserAuthRequest authRequest,
                                   HttpServletRequest request,
                                   HttpServletResponse response) {
-        var authentication = authService.authenticate(authRequest);
-        loginSessionService.start(authentication, request, response);
+        try {
+            Authentication authentication = authService.authenticate(authRequest);
+            loginSessionService.start(authentication, request, response);
+        } catch (AuthenticationException exception) {
+            throw new BadCredentialException();
+        }
         log.trace("User '{}' successfully logged in.", authRequest.username());
         return new UserDto(authRequest.username());
     }
