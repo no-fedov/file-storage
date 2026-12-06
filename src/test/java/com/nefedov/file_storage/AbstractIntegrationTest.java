@@ -1,6 +1,5 @@
-package com.nefedov.file_storage.integration.auth;
+package com.nefedov.file_storage;
 
-import org.slf4j.LoggerFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
@@ -74,6 +73,8 @@ public class AbstractIntegrationTest {
 
         registry.add("spring.data.redis.host", () -> redis.getHost());
         registry.add("spring.data.redis.port", () -> redis.getFirstMappedPort());
+        registry.add("spring.data.redis.username", () -> "");
+        registry.add("spring.data.redis.password", () -> "");
     }
 
 }
